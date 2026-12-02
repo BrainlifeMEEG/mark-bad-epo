@@ -1,4 +1,4 @@
-<h1 align="center">Mark bad data</h1>
+<h1 align="center">Mark Bad Channels and Segments in Epoched MEG/EEG Data</h1>
 
 <p align="center">
   Marks bad channels and annotates bad time segments by hand in MNE-Python epoched MEG/EEG data, saving the updated epochs.
@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/brainlife/abcd-spec"><img src="https://img.shields.io/badge/ABCD_Spec-v1.1-green.svg" alt="ABCD Spec v1.1"></a>
   <a href="https://doi.org/10.25663/brainlife.app.815"><img src="https://img.shields.io/badge/Brainlife-brainlife.app.815-blue.svg" alt="Run on brainlife.io"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-see_LICENSE-lightgrey.svg" alt="License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey.svg" alt="License"></a>
 </p>
 
 ## At a glance
@@ -16,35 +16,35 @@
 
 > **Marks bad channels and annotates bad time segments by hand in MNE-Python epoched MEG/EEG data, saving the updated epochs.**
 
-Appends the listed channel names to epo.info['bads'] and, if given, parses the multiline annotations text (onset, duration, description[, channels]) into mne.Annotations that replace existing annotations. Use it to record manual QC decisions before later processing. Channel names are not validated; as committed, the channel check for channel-specific annotations refers to an undefined variable, so such annotations will fail.
+Reads epochs with `mne.read_epochs`, appends the channel names listed in `bads` to `epo.info['bads']` and, if `annotations` is given, parses that multiline text (one `onset, duration, description[, channels]` entry per line) into an `mne.Annotations` object that replaces any annotations already on the epochs (`epo.set_annotations()`). Use it to record manual QC decisions before later processing. Channels marked bad are excluded from downstream analysis. MNE treats an annotation as a bad segment only if its description starts with `bad` (e.g. `bad_movement`); annotations with any other description are stored with the epochs as plain labels and discard nothing.
 
 | | |
 |---|---|
 | **Inputs** | `neuro/meeg/mne/epochs` |
 | **Outputs** | `neuro/meeg/mne/epochs` |
 | **Container** | `brainlife/mne:1.2.1` |
-| **Resources** | 1 CPUs |
+| **Resources** | 1 CPU · 20 GB memory · 2 h walltime |
 | **Run it** | [doi.org/10.25663/brainlife.app.815](https://doi.org/10.25663/brainlife.app.815) |
 
 #### Inputs
 
 | Input | Datatype | Required | Description |
 |---|---|---|---|
-| `epo` | `neuro/meeg/mne/epochs` | yes | Epoched MEG/EEG data (MNE epochs FIF). |
+| `mne` | `neuro/meeg/mne/epochs` | yes | Epoched MEG/EEG data (MNE epochs FIF) to mark bad channels and segments in. |
 
 #### Outputs
 
 | Output | Datatype | Description |
 |---|---|---|
-| `out_dir` | `neuro/meeg/mne/epochs` | The input epochs with updated bad channels and annotations (meg-epo.fif). |
+| `out_dir` | `neuro/meeg/mne/epochs` (tag `bads_marked`) | The input epochs with updated `info['bads']` and annotations (`meg-epo.fif`). |
 
 <details>
 <summary><b>Parameters</b> (2)</summary>
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `bads` | string |  | Comma-separated channels to reject (e.g. "MEG2422,MEG2321"). |
-| `annotations` | string |  | A multiline text describing segments to discard, following a format compatible with mne.Annotations: "start, duration, description[, channels]" |
+| `bads` | string | required (blank = skip) | Comma-separated channel names to append to `epo.info['bads']` (e.g. `"MEG2422,MEG2321"`). Blank: no channel is marked. |
+| `annotations` | string (multiline) | required (blank = skip) | Annotations, one per line: `onset, duration, description[, channel, ...]`; a description starting with `bad` (e.g. `bad_movement`) marks a bad segment. Blank: annotations are left unchanged. |
 
 </details>
 
@@ -54,41 +54,80 @@ Appends the listed channel names to epo.info['bads'] and, if given, parses the m
 
 ### On brainlife.io
 
-Open the App at [doi.org/10.25663/brainlife.app.815](https://doi.org/10.25663/brainlife.app.815), choose `neuro/meeg/mne/epochs` from your project, set the parameters and press **Execute**. The results are saved to your project as `neuro/meeg/mne/epochs`.
+Open the App at [doi.org/10.25663/brainlife.app.815](https://doi.org/10.25663/brainlife.app.815), choose the epochs (`neuro/meeg/mne/epochs`) from your project as the `mne` input, optionally set `bads` and `annotations`, and press **Execute**. The updated epochs are saved to your project as `neuro/meeg/mne/epochs` (tag `bads_marked`).
 
 ### Locally
 
-You need [Singularity/Apptainer](https://apptainer.org/) (the App runs in `brainlife/mne:1.2.1`), [`jq`](https://jqlang.github.io/jq/).
+You need [Singularity/Apptainer](https://apptainer.org/) (the App runs in `brainlife/mne:1.2.1`).
 
-1. Clone this repository.
-2. Create `config.json` with the paths to your inputs and the parameters:
+1. Clone this repository:
+
+   ```bash
+   git clone --recurse-submodules --branch v1.0 https://github.com/BrainlifeMEEG/mark-bad-epo.git
+   cd mark-bad-epo
+   ```
+
+2. Create `config.json` with the path to your epochs and the parameters (both parameters are strings; leave one as `""` to skip it, but keep the key):
 
    ```json
    {
-       "mne": "/path/to/epo/mne",
-       "bads": "",
-       "annotations": ""
+       "mne": "/path/to/sub-01_task-example_epo.fif",
+       "bads": "MEG2422,MEG2321",
+       "annotations": "2, 2, bad_segment"
    }
    ```
 
-3. Run `./main`.
+3. Run the App:
+
+   ```bash
+   ./main
+   ```
+
+## Configuration Parameters
+
+Besides the required input `mne` (see Inputs above), `config.json` holds two parameters. Both keys must be present; an empty string `""` skips the corresponding step.
+
+| key | type | default | description |
+|---|---|---|---|
+| `bads` | string | required (blank = skip) | Comma-separated channel names to append to `epo.info['bads']` (e.g. `"MEG2422,MEG2321"`). Leading/trailing spaces and empty entries are stripped. Blank: no channel is marked. |
+| `annotations` | string (multiline) | required (blank = skip) | Multiline text describing annotations, one per line: `onset, duration, description[, channel1, channel2, ...]` (onset and duration in seconds). MNE treats only descriptions starting with `bad` (e.g. `bad_movement`) as bad segments; other descriptions are stored as plain labels. Parsed into an `mne.Annotations` object and applied with `epo.set_annotations()`, which replaces any annotations already present on the input. Blank: annotations are left unchanged. |
+
+Example `annotations` value:
+
+```
+2, 2, bad_segment
+5, 2, bad_movement, MEG2422, MEG2321
+```
+
+This describes two bad segments (both descriptions start with `bad`): `bad_segment` starting at 2 s with a duration of 2 s (all channels), and `bad_movement` starting at 5 s with a duration of 2 s, restricted to channels `MEG2422` and `MEG2321` (but see Limitations).
+
+## Technical Details
+
+- **Bad channels**: names listed in `bads` are split on `,`, stripped of surrounding spaces and appended to `epo.info['bads']`; they are not validated against the channel names present in the data.
+- **Annotations**: each line of `annotations` is split on `,`, `;` or `-` into `onset, duration, description[, channels...]`, then assembled into a single `mne.Annotations` object that replaces any annotations already present on the input epochs.
+- The epochs are written with `epo.save` to `out_dir/meg-epo.fif`.
+
+## Limitations
+
+- As committed, the check that channels named in an annotation exist in the data refers to a variable (`raw`) that is not defined in `main.py`, so an annotation that lists channels fails with an error. Annotations without channels are not affected.
+- Because `-` is also a separator, descriptions or channel names containing a hyphen are split apart.
 
 ## Citing
 
 If you use this App, please cite it, the software it builds on and brainlife.io:
 
-- Mark bad data. brainlife.io App. [doi:10.25663/brainlife.app.815](https://doi.org/10.25663/brainlife.app.815)
-- Gramfort A et al. MEG and EEG data analysis with MNE-Python. Frontiers in Neuroscience 7:267 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
+- Mark Bad Channels and Segments in Epoched MEG/EEG Data. brainlife.io App. [doi:10.25663/brainlife.app.815](https://doi.org/10.25663/brainlife.app.815)
+- Gramfort A, et al. MEG and EEG data analysis with MNE-Python. Front Neurosci 7(267):1-13 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
 - Hayashi S, Caron BA, Heinsfeld AS, et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. *Nature Methods* 21:809–813 (2024). [doi:10.1038/s41592-024-02237-2](https://doi.org/10.1038/s41592-024-02237-2)
 - Avesani P, McPherson B, Hayashi S, et al. The open diffusion data derivatives, brain data upcycling via integrated publishing of derivatives and reproducible open cloud services. *Scientific Data* 6:69 (2019). [doi:10.1038/s41597-019-0073-y](https://doi.org/10.1038/s41597-019-0073-y)
 
 ## Authors
 
-- Maximilien Chaumon
+- Maximilien Chaumon (https://github.com/dnacombo)
 
 **Contributors**
 
-- Kamilya Salibayeva
+- Kami Salibayeva (https://github.com/KSalibay)
 
 ## Funding
 
@@ -106,9 +145,10 @@ If you use this App, please cite it, the software it builds on and brainlife.io:
 [![NSF-IIS-1912270](https://img.shields.io/badge/NSF_IIS-1912270-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1912270)
 [![NSF-IIS-2148700](https://img.shields.io/badge/NSF_IIS-2148700-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2148700)
 [![NSF-OAC-1916518](https://img.shields.io/badge/NSF_OAC-1916518-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1916518)
+[![ANR-20-NEUC-0004](https://img.shields.io/badge/ANR-20--NEUC--0004-orange.svg)](https://anr.fr/Project-ANR-20-NEUC-0004/)
 
-<sub>brainlife.io, which runs this App, is publicly funded by Wellcome, the U.S. National Institutes of Health and the U.S. National Science Foundation; acknowledging that support helps keep it running.</sub>
+<sub>brainlife.io, which runs this App, is publicly funded by Wellcome, the U.S. National Institutes of Health and the U.S. National Science Foundation; acknowledging that support helps keep it running. These Apps were also supported by the French Agence Nationale de la Recherche (ANR-20-NEUC-0004).</sub>
 
 ## License
 
-See [LICENSE](LICENSE).
+Copyright (c) 2020 brainlife. Licensed under the MIT License, see [LICENSE](LICENSE).
