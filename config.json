@@ -1,5 +1,5 @@
 {
-    "mne": "epo.fif",
-    "bads": ["MEG2423", "MEG2422"],
-    "annotations": "2,2,bibi\n5,2,bad_bobo,MEG2121"
+    "mne": "/path/to/sub-01_task-example_epo.fif",
+    "bads": "MEG2422,MEG2321",
+    "annotations": "2,2,bad_segment\n5,2,bad_movement,MEG2422,MEG2321"
 }
