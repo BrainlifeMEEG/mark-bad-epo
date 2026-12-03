@@ -89,8 +89,8 @@ Besides the required input `mne` (see Inputs above), `config.json` holds two par
 
 | key | type | default | description |
 |---|---|---|---|
-| `bads` | string | required (blank = skip) | Comma-separated channel names to append to `epo.info['bads']` (e.g. `"MEG2422,MEG2321"`). Leading/trailing spaces and empty entries are stripped. Blank: no channel is marked. |
-| `annotations` | string (multiline) | required (blank = skip) | Multiline text describing annotations, one per line: `onset, duration, description[, channel1, channel2, ...]` (onset and duration in seconds). MNE treats only descriptions starting with `bad` (e.g. `bad_movement`) as bad segments; other descriptions are stored as plain labels. Parsed into an `mne.Annotations` object and applied with `epo.set_annotations()`, which replaces any annotations already present on the input. Blank: annotations are left unchanged. |
+| `bads` | string | required (blank = skip) | Comma-separated channel names to append to `epo.info['bads']` (e.g. `"MEG2422,MEG2321"`); a JSON list of names (e.g. `["MEG2422", "MEG2321"]`) is also accepted. Leading/trailing spaces and empty entries are stripped. Every name must exist in the epochs. Blank: no channel is marked. |
+| `annotations` | string (multiline) | required (blank = skip) | Multiline text describing annotations, one per line: `onset, duration, description[, channel1, channel2, ...]` (onset and duration in seconds). Channels listed after the description must exist in the epochs. MNE treats only descriptions starting with `bad` (e.g. `bad_movement`) as bad segments; other descriptions are stored as plain labels. Parsed into an `mne.Annotations` object and applied with `epo.set_annotations()`, which replaces any annotations already present on the input. Blank: annotations are left unchanged. |
 
 Example `annotations` value:
 
@@ -99,17 +99,17 @@ Example `annotations` value:
 5, 2, bad_movement, MEG2422, MEG2321
 ```
 
-This describes two bad segments (both descriptions start with `bad`): `bad_segment` starting at 2 s with a duration of 2 s (all channels), and `bad_movement` starting at 5 s with a duration of 2 s, restricted to channels `MEG2422` and `MEG2321` (but see Limitations).
+This describes two bad segments (both descriptions start with `bad`): `bad_segment` starting at 2 s with a duration of 2 s (all channels), and `bad_movement` starting at 5 s with a duration of 2 s, restricted to channels `MEG2422` and `MEG2321`.
 
 ## Technical Details
 
-- **Bad channels**: names listed in `bads` are split on `,`, stripped of surrounding spaces and appended to `epo.info['bads']`; they are not validated against the channel names present in the data.
-- **Annotations**: each line of `annotations` is split on `,`, `;` or `-` into `onset, duration, description[, channels...]`, then assembled into a single `mne.Annotations` object that replaces any annotations already present on the input epochs.
+- **Bad channels**: `bads` is a comma-separated string (split on `,`) or a list of names; each name is stripped of surrounding spaces, checked against the channel names of the epochs and appended to `epo.info['bads']`.
+- **Annotations**: each line of `annotations` is split on `,`, `;` or `-` into `onset, duration, description[, channels...]`, then assembled into a single `mne.Annotations` object that replaces any annotations already present on the input epochs. Channels listed on a line are checked against the channel names of the epochs.
+- **Invalid parameters**: if `bads` has an unsupported type, or a channel named in `bads` or `annotations` is not in the epochs, the App writes a `warning` entry to `product.json`, prints the message and stops with exit status 1 without writing the output.
 - The epochs are written with `epo.save` to `out_dir/meg-epo.fif`.
 
 ## Limitations
 
-- As committed, the check that channels named in an annotation exist in the data refers to a variable (`raw`) that is not defined in `main.py`, so an annotation that lists channels fails with an error. Annotations without channels are not affected.
 - Because `-` is also a separator, descriptions or channel names containing a hyphen are split apart.
 
 ## Citing

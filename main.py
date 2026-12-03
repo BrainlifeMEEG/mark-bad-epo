@@ -9,6 +9,15 @@ import numpy as np
 import mne
 import helper
 import re
+import sys
+
+
+def fail(message):
+    """Report an invalid parameter as a warning in product.json and exit with a clean error."""
+    print(message, file=sys.stderr)
+    with open('product.json', 'w') as product_json:
+        json.dump({'brainlife': [{'type': 'warning', 'msg': message}]}, product_json, indent=2)
+    sys.exit(1)
 
 
 # load inputs from config.json
@@ -20,15 +29,19 @@ data_file = config['mne']
 epo = mne.read_epochs(data_file,verbose=False, preload=True)
 
 if config['bads']:
-    # if config['bads'] is not a list, make it a list
-    bads = config['bads'].split(',')
+    bads = config['bads']
+    # accept a comma-separated string (brainlife.io form) or a list of channel names
+    if isinstance(bads, str):
+        bads = bads.split(',')
+    elif not isinstance(bads, list):
+        fail("Parameter 'bads' must be a comma-separated string or a list of channel names.")
     # trim leading and trailing spaces
-    bads = [b.strip() for b in bads]
+    bads = [str(b).strip() for b in bads]
     # remove empty strings
     bads = [b for b in bads if b != '']
-    #not_there = [elem for elem in bads if elem not in raw.info['ch_names']]
-    #if len(not_there) > 0:
-    #    raise Exception("Channels {} not present.".format(not_there))
+    not_there = [elem for elem in bads if elem not in epo.ch_names]
+    if len(not_there) > 0:
+        fail("Channels {} mentioned in 'bads' are not present in the data.".format(not_there))
 
     epo.info['bads'].extend(bads)
 
@@ -51,9 +64,9 @@ if nuan:
         description.append(a.pop(0))
         ch_names.append(a)
         del a
-        not_there = [elem for elem in ch_names[-1] if elem not in raw.info['ch_names']]
+        not_there = [elem for elem in ch_names[-1] if elem not in epo.ch_names]
         if ch_names[-1] != [] and len(not_there) > 0:
-            raise Exception("Channels {} mentioned in annotations is not present in the data.".format(not_there))
+            fail("Channels {} mentioned in 'annotations' are not present in the data.".format(not_there))
 
     annot = mne.Annotations(onset=onset,  # in seconds
                             duration=duration,
